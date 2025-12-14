@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Exclusiva</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+<style>
+body { background:#eef1f5; }
+.card { border-radius:16px; }
+.badge-sku { font-family: monospace; font-size: 12px; }
+.stock-input { width:90px; }
+
+@media print {
+  body * { visibility: hidden; }
+  #printArea, #printArea * { visibility: visible; }
+  #printArea {
+    position:absolute; top:0; left:0; width:100%;
+  }
+  .label-grid {
+    display:grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap:12px;
+    margin-bottom:20px;
+  }
+  .label {
+    border:1px dashed #000;
+    padding:8px;
+    text-align:center;
+    font-size:11px;
+  }
+  .label svg {
+    width:100%;
+    height:45px;
+  }
+  .label .lote {
+    font-weight:bold;
+    font-size:12px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container my-4">
+<div class="card shadow-lg">
+
+<div class="card-header bg-dark text-white">
+<h5 class="mb-0">Exclusiva</h5>
+</div>
+
+<div class="card-body">
+
+<!-- FORMULARIO -->
+<div class="row g-3">
+
+<div class="col-md-3">
+<label class="fw-bold">Lote</label>
+<input class="form-control" id="lote" placeholder="200B">
+</div>
+
+<div class="col-md-3">
+<label class="fw-bold">Tipo</label>
+<select class="form-select" id="tipo" onchange="cambiarTipo()">
+<option value="">--</option>
+<option value="ZAP">Zapato</option>
+<option value="ZPT">Zapatilla</option>
+<option value="BOT">Botín</option>
+<option value="SAN">Sandalia</option>
+</select>
+</div>
+
+<div class="col-md-3">
+<label class="fw-bold">Marca</label>
+<input class="form-control" id="marca">
+</div>
+
+<div class="col-md-3">
+<label class="fw-bold">Color(es)</label>
+<input class="form-control" id="color" placeholder="Blanco + Negro">
+</div>
+
+<div class="col-md-3">
+<label class="fw-bold">Género</label>
+<select class="form-select" id="genero">
+<option value="C">Caballero</option>
+<option value="D">Dama</option>
+<option value="J">Juvenil</option>
+<option value="N">Niño</option>
+</select>
+</div>
+
+<div class="col-md-2">
+<label class="fw-bold">Talla desde</label>
+<input type="number" class="form-control" id="tallaD">
+</div>
+
+<div class="col-md-2">
+<label class="fw-bold">Talla hasta</label>
+<input type="number" class="form-control" id="tallaH">
+</div>
+
+<div class="col-md-5 d-none" id="materialBox">
+<label class="fw-bold">Material</label>
+<select class="form-select" id="material"></select>
+</div>
+
+<div class="col-md-3">
+<label class="fw-bold">Precio Venta (S/)</label>
+<input type="number" step="0.01" class="form-control" id="precioVenta">
+</div>
+
+</div>
+
+<button class="btn btn-primary btn-lg w-100 mt-4" onclick="generar()">
+Generar Productos
+</button>
+
+<hr>
+
+<!-- TABLA -->
+<div class="table-responsive">
+<table class="table table-bordered align-middle">
+<thead class="table-dark">
+<tr>
+<th>Lote</th>
+<th>Talla</th>
+<th>SKU</th>
+<th>Stock</th>
+<th>Precio</th>
+<th>Código de Barras</th>
+</tr>
+</thead>
+<tbody id="tabla"></tbody>
+</table>
+</div>
+
+<button class="btn btn-success w-100 mt-3" onclick="imprimir()">
+🖨 Imprimir códigos de barras
+</button>
+
+</div>
+</div>
+</div>
+
+<div id="printArea" style="display:none"></div>
+
+<script>
+const materiales = {
+  ZAP:[{v:"CL",t:"Cuero Lustrable"},{v:"CN",t:"Cuero Normal"}],
+  BOT:[{v:"CL",t:"Cuero Lustrable"},{v:"CN",t:"Cuero Normal"}],
+  ZPT:[{v:"TL",t:"Tela"},{v:"SI",t:"Sintético"},{v:"CU",t:"Cuero"}],
+  SAN:[{v:"CU",t:"Cuero"},{v:"PL",t:"Plástico"}]
+};
+
+function cambiarTipo(){
+  const t = val("tipo");
+  const m = document.getElementById("material");
+  const box = document.getElementById("materialBox");
+  m.innerHTML = "";
+  if(!t) return;
+  box.classList.remove("d-none");
+  materiales[t].forEach(x=>{
+    m.innerHTML += `<option value="${x.v}">${x.t}</option>`;
+  });
+}
+
+function colorCode(txt){
+  return txt.split("+").map(c=>c.trim()[0]).join("").toUpperCase();
+}
+
+function generar(){
+  const d = +val("tallaD"), h = +val("tallaH");
+  const lote = val("lote");
+  const colorCod = colorCode(val("color"));
+  const tabla = document.getElementById("tabla");
+  tabla.innerHTML = "";
+
+  let idx = 0;
+  for(let t=d; t<=h; t++){
+    const sku = `${lote}-${val("tipo")}-${val("marca")}-${colorCod}-${t}-${val("material")}-${val("genero")}`;
+    tabla.insertAdjacentHTML("beforeend", `
+      <tr>
+        <td>${lote}</td>
+        <td>${t}</td>
+        <td><span class="badge bg-primary badge-sku">${sku}</span></td>
+        <td><input type="number" class="form-control stock-input" value="0"></td>
+        <td>S/ ${val("precioVenta")}</td>
+        <td><svg id="b${idx}"></svg></td>
+      </tr>
+    `);
+    JsBarcode(`#b${idx}`, sku, {format:"CODE128", height:45, width:2});
+    idx++;
+  }
+}
+
+function imprimir(){
+  const rows = document.querySelectorAll("#tabla tr");
+  const printArea = document.getElementById("printArea");
+  printArea.innerHTML = "";
+
+  let total = rows.length * 2;
+  let done = 0;
+
+  rows.forEach(row=>{
+    const lote = row.children[0].innerText;
+    const sku = row.querySelector(".badge-sku").innerText;
+
+    const block = document.createElement("div");
+    block.className = "label-grid";
+
+    for(let i=0;i<2;i++){
+      const label = document.createElement("div");
+      label.className = "label";
+
+      label.innerHTML = `<div class="lote">LOTE: ${lote}</div>`;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      label.appendChild(svg);
+      label.innerHTML += `<div>${sku}</div>`;
+
+      block.appendChild(label);
+
+      JsBarcode(svg, sku, {
+        format:"CODE128",
+        width:2,
+        height:45,
+        displayValue:false,
+        complete:()=>{
+          done++;
+          if(done === total) setTimeout(()=>window.print(),200);
+        }
+      });
+    }
+
+    printArea.appendChild(block);
+  });
+}
+
+function val(id){
+  return document.getElementById(id).value.trim().toUpperCase();
+}
+</script>
+
+</body>
+</html>
